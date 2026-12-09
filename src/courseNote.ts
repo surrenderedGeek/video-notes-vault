@@ -1,5 +1,5 @@
 import { quote, readFrontmatter, splitFrontmatter } from './markdown.js'
-import { courseUrl, parseVideoLink, skoolParts, sourceUrl } from './sources.js'
+import { courseUrl, maestroParts, parseVideoLink, skoolParts, sourceUrl } from './sources.js'
 import type { Platform } from './types.js'
 import { watchUrl } from './youtube.js'
 
@@ -78,9 +78,10 @@ export function courseIdIn(text: string): string | null {
   const { fields } = readFrontmatter(split.frontmatter, TELLING_FIELDS)
   if (fields.videoId) return null
   const id = fields.playlistId ?? ''
-  // A playlist's id, a LinkedIn Learning course's slug, or a Skool course's `skool:<group>:<course>`.
-  const skoolCourse = skoolParts(id)
-  return /^[A-Za-z0-9_-]+$/.test(id) || (skoolCourse && !skoolCourse.lesson) ? id : null
+  // A playlist's id, a LinkedIn Learning course's slug, a Skool course's `skool:<group>:<course>`,
+  // or a BBC Maestro course's `bbc-maestro:<maestro>:<course>`.
+  const course = skoolParts(id) ?? maestroParts(id)
+  return /^[A-Za-z0-9_-]+$/.test(id) || (course && !course.lesson) ? id : null
 }
 
 export function readCourseNote(text: string): CourseNoteRead | null {

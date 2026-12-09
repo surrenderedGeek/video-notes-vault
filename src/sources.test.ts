@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { courseUrl, lessonParts, momentUrl, parseVideoLink, platformOf, skoolParts, sourceUrl } from './sources.js'
+import { courseUrl, lessonParts, maestroParts, momentUrl, parseVideoLink, platformOf, skoolParts, sourceUrl } from './sources.js'
 
 const LESSON = 'https://www.linkedin.com/learning/react-essential-training/using-hooks'
 
@@ -89,5 +89,45 @@ describe('Skool', () => {
     expect(skoolParts(SKOOL_ID)).toEqual({ group: 'muslimfilmmakers', course: '1e816385', lesson: 'ca63f60a0e5c44d7868c0ae0f681942d' })
     expect(skoolParts('skool:muslimfilmmakers:1e816385')).toEqual({ group: 'muslimfilmmakers', course: '1e816385' })
     expect(skoolParts('dQw4w9WgXcQ')).toBeNull()
+  })
+})
+
+const MAESTRO_COURSE = 'https://www.bbcmaestro.com/courses/evy-poumpouras/the-art-of-influence'
+const MAESTRO_LESSON = `${MAESTRO_COURSE}/lessons/self-respect`
+const MAESTRO_ID = 'bbc-maestro:evy-poumpouras:the-art-of-influence:self-respect'
+const MAESTRO_LIST = 'bbc-maestro:evy-poumpouras:the-art-of-influence'
+
+describe('BBC Maestro', () => {
+  it('reads a lesson link as the lesson in its course, the trailer as one too, and the course page as the course', () => {
+    expect(parseVideoLink(`${MAESTRO_LESSON}?autoplay=true#lesson-player`)).toEqual({ platform: 'bbc-maestro', videoId: MAESTRO_ID, listId: MAESTRO_LIST })
+    expect(parseVideoLink(`${MAESTRO_COURSE}/trailer?autoplay=true#lesson-player`)).toEqual({
+      platform: 'bbc-maestro',
+      videoId: `${MAESTRO_LIST}:trailer`,
+      listId: MAESTRO_LIST,
+    })
+    expect(parseVideoLink('bbcmaestro.com/courses/evy-poumpouras/the-art-of-influence')).toEqual({ platform: 'bbc-maestro', videoId: null, listId: MAESTRO_LIST })
+  })
+
+  it("leaves BBC Maestro's other pages alone", () => {
+    expect(parseVideoLink('https://www.bbcmaestro.com/courses')).toBeNull()
+    expect(parseVideoLink('https://www.bbcmaestro.com/courses/evy-poumpouras')).toBeNull()
+    expect(parseVideoLink(`${MAESTRO_COURSE}/reviews`)).toBeNull()
+    expect(parseVideoLink('https://www.bbcmaestro.com/explore')).toBeNull()
+  })
+
+  it('tells a lesson by its address or its id, never as LinkedIn Learning', () => {
+    expect(platformOf({ videoId: MAESTRO_ID })).toBe('bbc-maestro')
+    expect(platformOf({ videoId: 'x', url: MAESTRO_LESSON })).toBe('bbc-maestro')
+    expect(MAESTRO_ID).not.toContain('/')
+  })
+
+  it('rebuilds the lesson, trailer, course and moment addresses from the id', () => {
+    expect(sourceUrl({ videoId: MAESTRO_ID })).toBe(MAESTRO_LESSON)
+    expect(sourceUrl({ videoId: `${MAESTRO_LIST}:trailer` })).toBe(`${MAESTRO_COURSE}/trailer`)
+    expect(courseUrl('bbc-maestro', MAESTRO_LIST)).toBe(MAESTRO_COURSE)
+    expect(momentUrl({ videoId: MAESTRO_ID }, 90.7)).toBe(`${MAESTRO_LESSON}?t=90`)
+    expect(maestroParts(MAESTRO_ID)).toEqual({ maestro: 'evy-poumpouras', course: 'the-art-of-influence', lesson: 'self-respect' })
+    expect(maestroParts(MAESTRO_LIST)).toEqual({ maestro: 'evy-poumpouras', course: 'the-art-of-influence' })
+    expect(maestroParts('dQw4w9WgXcQ')).toBeNull()
   })
 })

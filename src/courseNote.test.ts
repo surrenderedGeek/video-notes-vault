@@ -282,3 +282,28 @@ describe("a Skool course's note", () => {
     expect(courseIdIn(`---\nplaylistId: ${lesson}\n---\n`)).toBeNull()
   })
 })
+
+describe("a BBC Maestro course's note", () => {
+  const listId = 'bbc-maestro:evy-poumpouras:the-art-of-influence'
+  const lesson = `${listId}:self-respect`
+  const course: CourseContent = {
+    listId,
+    platform: 'bbc-maestro',
+    title: 'The Art of Influence',
+    channel: 'Evy Poumpouras',
+    lessons: [{ videoId: lesson, title: 'Self-respect' }],
+  }
+
+  it('links each lesson to its page on BBC Maestro, and is found and read back by its id', () => {
+    const text = renderCourseNote(course)
+
+    expect(text).toContain(`playlistId: ${listId}\nsource: https://www.bbcmaestro.com/courses/evy-poumpouras/the-art-of-influence\n`)
+    expect(text).toContain('1. [Self-respect](https://www.bbcmaestro.com/courses/evy-poumpouras/the-art-of-influence/lessons/self-respect)')
+    expect(courseIdIn(text)).toBe(listId)
+    expect(readCourseList(text)).toMatchObject({ listId, platform: 'bbc-maestro', lessons: [{ videoId: lesson, title: 'Self-respect' }] })
+  })
+
+  it("isn't taken for a course by a lesson's id", () => {
+    expect(courseIdIn(`---\nplaylistId: ${lesson}\n---\n`)).toBeNull()
+  })
+})

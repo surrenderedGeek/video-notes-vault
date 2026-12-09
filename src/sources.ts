@@ -16,6 +16,16 @@ const SKOOL = 'https://www.skool.com/'
  */
 const SKOOL_ID = /^skool:([\w-]+):([\w-]+)(?::([\w-]+))?$/
 
+const BBC_MAESTRO = 'https://www.bbcmaestro.com/courses/'
+
+/**
+ * A BBC Maestro lesson's id is `bbc-maestro:<maestro>:<course>:<lesson>`, and its course's
+ * `bbc-maestro:<maestro>:<course>`, the slugs in its address. A course's trailer is its lesson
+ * `trailer`, which lives at the course's /trailer rather than under /lessons/.
+ */
+const BBC_MAESTRO_ID = /^bbc-maestro:([\w-]+):([\w-]+)(?::([\w-]+))?$/
+const TRAILER = 'trailer'
+
 /** Pages under /learning/ that are the site's own, not a course. */
 const NOT_A_COURSE = new Set([
   'topics',
@@ -43,6 +53,7 @@ type Source = Pick<VideoMeta, 'videoId'> & Partial<Pick<VideoMeta, 'platform' | 
 export function platformOf(video: Source): Platform {
   if (video.platform) return video.platform
   if (video.url?.startsWith(SKOOL) || video.videoId.startsWith('skool:')) return 'skool'
+  if (video.url?.startsWith(BBC_MAESTRO) || video.videoId.startsWith('bbc-maestro:')) return 'bbc-maestro'
   return video.url?.startsWith(LINKEDIN_LEARNING) || video.videoId.includes('/') ? 'linkedin-learning' : 'youtube'
 }
 
@@ -56,7 +67,7 @@ export interface VideoLink {
 export function parseVideoLink(input: string): VideoLink | null {
   const trimmed = input.trim()
   if (!trimmed) return null
-  return skoolLink(trimmed) ?? linkedInLink(trimmed) ?? youTubeLink(trimmed)
+  return skoolLink(trimmed) ?? maestroLink(trimmed) ?? linkedInLink(trimmed) ?? youTubeLink(trimmed)
 }
 
 function youTubeLink(input: string): VideoLink | null {
@@ -92,6 +103,29 @@ export function skoolParts(id: string): { group: string; course: string; lesson?
   return { group: match[1], course: match[2], ...(match[3] ? { lesson: match[3] } : {}) }
 }
 
+/**
+ * bbcmaestro.com/courses/<maestro>/<course>/lessons/<lesson>, or its /trailer: the lesson in its
+ * course; the course's own page, the course alone.
+ */
+function maestroLink(input: string): VideoLink | null {
+  const url = asUrl(input)
+  if (!url || url.hostname.replace(/^www\./, '') !== 'bbcmaestro.com') return null
+  const [courses, maestro, course, kind, lesson] = url.pathname.split('/').filter(Boolean)
+  const word = /^[\w-]+$/
+  if (courses !== 'courses' || !maestro || !course || !word.test(maestro) || !word.test(course)) return null
+  const listId = `bbc-maestro:${maestro}:${course}`
+  if (kind === TRAILER) return { platform: 'bbc-maestro', videoId: `${listId}:${TRAILER}`, listId }
+  if (kind === 'lessons' && lesson && word.test(lesson)) return { platform: 'bbc-maestro', videoId: `${listId}:${lesson}`, listId }
+  return kind ? null : { platform: 'bbc-maestro', videoId: null, listId }
+}
+
+/** The maestro, course and lesson in a BBC Maestro id; a course's has no lesson. */
+export function maestroParts(id: string): { maestro: string; course: string; lesson?: string } | null {
+  const match = id.match(BBC_MAESTRO_ID)
+  if (!match) return null
+  return { maestro: match[1], course: match[2], ...(match[3] ? { lesson: match[3] } : {}) }
+}
+
 /** linkedin.com/learning/<course>/<lesson>: the lesson in its course; without a lesson, the course alone. */
 function linkedInLink(input: string): VideoLink | null {
   const url = asUrl(input)
@@ -117,11 +151,18 @@ export function sourceUrl(video: Source): string {
     const parts = skoolParts(video.videoId)
     if (parts) return `${SKOOL}${parts.group}/classroom/${parts.course}${parts.lesson ? `?md=${parts.lesson}` : ''}`
   }
+  if (platform === 'bbc-maestro') {
+    const parts = maestroParts(video.videoId)
+    if (parts) {
+      const lesson = !parts.lesson ? '' : parts.lesson === TRAILER ? `/${TRAILER}` : `/lessons/${parts.lesson}`
+      return `${BBC_MAESTRO}${parts.maestro}/${parts.course}${lesson}`
+    }
+  }
   return platform === 'linkedin-learning' ? `${LINKEDIN_LEARNING}${video.videoId}` : watchUrl(video.videoId)
 }
 
 /**
- * The video at a moment. YouTube's own form for YouTube. On LinkedIn Learning and Skool `t=` is the Video
+ * The video at a moment. YouTube's own form for YouTube. Elsewhere `t=` is the Video
  * Notes extension's convention: its script on the lesson's page moves the video there.
  */
 export function momentUrl(video: Source, seconds: number): string {
@@ -131,8 +172,8 @@ export function momentUrl(video: Source, seconds: number): string {
   return `${url}${url.includes('?') ? '&' : '?'}t=${at}`
 }
 
-/** A course's own page: a playlist's on YouTube, a course's on LinkedIn Learning or Skool. */
+/** A course's own page: a playlist's on YouTube, a course's on LinkedIn Learning, Skool or BBC Maestro. */
 export function courseUrl(platform: Platform, listId: string): string {
-  if (platform === 'skool') return sourceUrl({ videoId: listId, platform })
+  if (platform === 'skool' || platform === 'bbc-maestro') return sourceUrl({ videoId: listId, platform })
   return platform === 'linkedin-learning' ? `${LINKEDIN_LEARNING}${listId}` : playlistUrl(listId)
 }
