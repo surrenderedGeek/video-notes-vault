@@ -26,6 +26,18 @@ const BBC_MAESTRO = 'https://www.bbcmaestro.com/courses/'
 const BBC_MAESTRO_ID = /^bbc-maestro:([\w-]+):([\w-]+)(?::([\w-]+))?$/
 const TRAILER = 'trailer'
 
+const ZOOM = 'https://zoom.us/rec/share/'
+
+/** A recording's page, on whichever of Zoom's hosts: zoom.us, us02web.zoom.us, a company's own. */
+const ZOOM_PAGE = /^https:\/\/(?:[\w-]+\.)?zoom\.us\/rec\//
+
+/**
+ * A Zoom recording's id is `zoom:<token>`, the token in the link it was shared by. A link that
+ * names one recording of several, by when it started (`?startTime=`), adds that:
+ * `zoom:<token>:<startTime>`. The host isn't kept: zoom.us plays every recording.
+ */
+const ZOOM_ID = /^zoom:([\w.-]+)(?::(\d+))?$/
+
 /** Pages under /learning/ that are the site's own, not a course. */
 const NOT_A_COURSE = new Set([
   'topics',
@@ -54,6 +66,7 @@ export function platformOf(video: Source): Platform {
   if (video.platform) return video.platform
   if (video.url?.startsWith(SKOOL) || video.videoId.startsWith('skool:')) return 'skool'
   if (video.url?.startsWith(BBC_MAESTRO) || video.videoId.startsWith('bbc-maestro:')) return 'bbc-maestro'
+  if ((video.url && ZOOM_PAGE.test(video.url)) || video.videoId.startsWith('zoom:')) return 'zoom'
   return video.url?.startsWith(LINKEDIN_LEARNING) || video.videoId.includes('/') ? 'linkedin-learning' : 'youtube'
 }
 
@@ -67,7 +80,7 @@ export interface VideoLink {
 export function parseVideoLink(input: string): VideoLink | null {
   const trimmed = input.trim()
   if (!trimmed) return null
-  return skoolLink(trimmed) ?? maestroLink(trimmed) ?? linkedInLink(trimmed) ?? youTubeLink(trimmed)
+  return skoolLink(trimmed) ?? maestroLink(trimmed) ?? zoomLink(trimmed) ?? linkedInLink(trimmed) ?? youTubeLink(trimmed)
 }
 
 function youTubeLink(input: string): VideoLink | null {
@@ -126,6 +139,23 @@ export function maestroParts(id: string): { maestro: string; course: string; les
   return { maestro: match[1], course: match[2], ...(match[3] ? { lesson: match[3] } : {}) }
 }
 
+/** zoom.us/rec/share/<token>, on any of Zoom's hosts: the recording, which is in no course. */
+function zoomLink(input: string): VideoLink | null {
+  const url = asUrl(input)
+  if (!url || (url.hostname !== 'zoom.us' && !url.hostname.endsWith('.zoom.us'))) return null
+  const [rec, share, token, more] = url.pathname.split('/').filter(Boolean)
+  if (rec !== 'rec' || share !== 'share' || !token || more || !/^[\w.-]+$/.test(token)) return null
+  const start = url.searchParams.get('startTime') ?? ''
+  return { platform: 'zoom', videoId: `zoom:${token}${/^\d+$/.test(start) ? `:${start}` : ''}`, listId: null }
+}
+
+/** The link's token in a Zoom recording's id, and when the recording started, if the id says. */
+export function zoomParts(id: string): { token: string; startTime?: string } | null {
+  const match = id.match(ZOOM_ID)
+  if (!match) return null
+  return { token: match[1], ...(match[2] ? { startTime: match[2] } : {}) }
+}
+
 /** linkedin.com/learning/<course>/<lesson>: the lesson in its course; without a lesson, the course alone. */
 function linkedInLink(input: string): VideoLink | null {
   const url = asUrl(input)
@@ -158,12 +188,17 @@ export function sourceUrl(video: Source): string {
       return `${BBC_MAESTRO}${parts.maestro}/${parts.course}${lesson}`
     }
   }
+  if (platform === 'zoom') {
+    const parts = zoomParts(video.videoId)
+    if (parts) return `${ZOOM}${parts.token}${parts.startTime ? `?startTime=${parts.startTime}` : ''}`
+  }
   return platform === 'linkedin-learning' ? `${LINKEDIN_LEARNING}${video.videoId}` : watchUrl(video.videoId)
 }
 
 /**
- * The video at a moment. YouTube's own form for YouTube. Elsewhere `t=` is the Video
- * Notes extension's convention: its script on the lesson's page moves the video there.
+ * The video at a moment. YouTube's own form for YouTube, and Zoom's player takes `t=` itself.
+ * Elsewhere `t=` is the Video Notes extension's convention: its script on the lesson's page
+ * moves the video there.
  */
 export function momentUrl(video: Source, seconds: number): string {
   const at = Math.floor(seconds)

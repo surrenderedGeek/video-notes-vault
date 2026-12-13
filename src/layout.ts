@@ -54,8 +54,8 @@ export function notePaths(meta: Pick<VideoMeta, 'videoId' | 'title'>, place: Not
 }
 
 /**
- * An id as a file name takes it: a LinkedIn Learning id's slash, and a Skool id's colons, which
- * Finder and Windows won't have in a name, become `-`.
+ * An id as a file name takes it: a LinkedIn Learning id's slash, and the colons in a Skool, BBC
+ * Maestro or Zoom id, which Finder and Windows won't have in a name, become `-`.
  */
 function idInPath(id: string): string {
   return id.replace(/[/\\:]/g, '-')

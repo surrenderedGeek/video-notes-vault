@@ -29,6 +29,12 @@ describe('Skool ids in paths', () => {
     expect(notePaths({ videoId: 'skool:group:abc:def', title: 'Intro' })[1]).toBe('Intro (skool-group-abc-def)/Intro (skool-group-abc-def).md')
     expect(courseNotePaths('Module 2', 'skool:group:abc')[1]).toBe('Module 2 (skool-group-abc)/Module 2 (skool-group-abc).md')
   })
+
+  it("keeps a Zoom id's colon out of the path", () => {
+    expect(notePaths({ videoId: 'zoom:Qx7_bT2m.Jd3F:1797066077000', title: 'Standup' })[1]).toBe(
+      'Standup (zoom-Qx7_bT2m.Jd3F-1797066077000)/Standup (zoom-Qx7_bT2m.Jd3F-1797066077000).md',
+    )
+  })
 })
 
 describe("a course's note", () => {
