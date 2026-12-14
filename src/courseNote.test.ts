@@ -258,3 +258,52 @@ describe("a LinkedIn Learning course's note", () => {
     })
   })
 })
+
+describe("a Skool course's note", () => {
+  const listId = 'skool:muslimfilmmakers:1e816385'
+  const lesson = `${listId}:ca63f60a0e5c44d7868c0ae0f681942d`
+  const course: CourseContent = {
+    listId,
+    platform: 'skool',
+    title: 'Module 2 - Story script & Vision',
+    lessons: [{ videoId: lesson, title: 'Islamic Storytelling' }],
+  }
+
+  it('links each lesson to its page on Skool, and is found and read back by its id', () => {
+    const text = renderCourseNote(course)
+
+    expect(text).toContain(`playlistId: ${listId}\nsource: https://www.skool.com/muslimfilmmakers/classroom/1e816385\n`)
+    expect(text).toContain('1. [Islamic Storytelling](https://www.skool.com/muslimfilmmakers/classroom/1e816385?md=ca63f60a0e5c44d7868c0ae0f681942d)')
+    expect(courseIdIn(text)).toBe(listId)
+    expect(readCourseList(text)).toMatchObject({ listId, platform: 'skool', lessons: [{ videoId: lesson, title: 'Islamic Storytelling' }] })
+  })
+
+  it("isn't taken for a course by a lesson's id", () => {
+    expect(courseIdIn(`---\nplaylistId: ${lesson}\n---\n`)).toBeNull()
+  })
+})
+
+describe("a BBC Maestro course's note", () => {
+  const listId = 'bbc-maestro:evy-poumpouras:the-art-of-influence'
+  const lesson = `${listId}:self-respect`
+  const course: CourseContent = {
+    listId,
+    platform: 'bbc-maestro',
+    title: 'The Art of Influence',
+    channel: 'Evy Poumpouras',
+    lessons: [{ videoId: lesson, title: 'Self-respect' }],
+  }
+
+  it('links each lesson to its page on BBC Maestro, and is found and read back by its id', () => {
+    const text = renderCourseNote(course)
+
+    expect(text).toContain(`playlistId: ${listId}\nsource: https://www.bbcmaestro.com/courses/evy-poumpouras/the-art-of-influence\n`)
+    expect(text).toContain('1. [Self-respect](https://www.bbcmaestro.com/courses/evy-poumpouras/the-art-of-influence/lessons/self-respect)')
+    expect(courseIdIn(text)).toBe(listId)
+    expect(readCourseList(text)).toMatchObject({ listId, platform: 'bbc-maestro', lessons: [{ videoId: lesson, title: 'Self-respect' }] })
+  })
+
+  it("isn't taken for a course by a lesson's id", () => {
+    expect(courseIdIn(`---\nplaylistId: ${lesson}\n---\n`)).toBeNull()
+  })
+})
